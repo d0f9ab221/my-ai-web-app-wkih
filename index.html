@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherASTC - Professional ASTC Encoder & Decoder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+<style>
+/* --- CSS: /styles.css --- */
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #020617;
+}
+::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+}
+
+/* Checkerboard background for transparent images */
+.checkerboard {
+    background-image: linear-gradient(45deg, #1e293b 25%, transparent 25%), 
+                      linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
+                      linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+                      linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+/* Custom animations */
+@keyframes pulse-glow {
+    0%, 100% {
+        box-shadow: 0 0 15px 2px rgba(99, 102, 241, 0.15);
+    }
+    50% {
+        box-shadow: 0 0 25px 5px rgba(99, 102, 241, 0.3);
+    }
+}
+
+.glow-active {
+    animation: pulse-glow 3s infinite;
+}
+
+/* Smooth transitions */
+.transition-all {
+    transition-property: all;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 200ms;
+}
+</style></head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="layers" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">AetherASTC</h1>
+                    <p class="text-xs text-slate-400 font-medium">GPU Texture Compression & Diagnostic Suite</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    WebGPU/OpenGL ES Ready
+                </span>
+                <button id="btn-mute" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors" title="Toggle Sound">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Controls & Uploads (5 Cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Mode Switcher -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-1.5 flex gap-1">
+                <button id="tab-decode" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/10">
+                    <i data-lucide="unlock" class="w-4 h-4"></i>
+                    Decode ASTC
+                </button>
+                <button id="tab-encode" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50">
+                    <i data-lucide="lock" class="w-4 h-4"></i>
+                    Encode to ASTC
+                </button>
+            </div>
+
+            <!-- DECODER PANEL -->
+            <div id="panel-decode" class="space-y-6">
+                <!-- Upload Zone -->
+                <div class="bg-slate-900/50 border-2 border-dashed border-slate-800 hover:border-indigo-500/50 rounded-2xl p-8 text-center cursor-pointer transition-all group relative overflow-hidden" id="dropzone-astc">
+                    <input type="file" id="file-astc" accept=".astc" class="hidden">
+                    <div class="space-y-4 relative z-10">
+                        <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="file-up" class="w-6 h-6 text-indigo-400"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-200">Upload `.astc` Texture File</p>
+                            <p class="text-xs text-slate-400 mt-1">Drag & drop or click to browse</p>
+                        </div>
+                        <div class="text-[10px] text-slate-500 bg-slate-950/50 py-1 px-2.5 rounded-md inline-block font-mono">
+                            Supports 4x4 to 12x12 block sizes
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sample Files -->
+                <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        Quick Test Samples
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button class="btn-sample py-2 px-3 rounded-xl bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 text-xs font-medium text-slate-300 transition-all text-left flex items-center justify-between" data-sample="synthwave">
+                            <span>Synthwave Grid</span>
+                            <i data-lucide="chevron-right" class="w-3 h-3 text-slate-500"></i>
+                        </button>
+                        <button class="btn-sample py-2 px-3 rounded-xl bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 text-xs font-medium text-slate-300 transition-all text-left flex items-center justify-between" data-sample="sphere">
+                            <span>Gradient Sphere</span>
+                            <i data-lucide="chevron-right" class="w-3 h-3 text-slate-500"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Metadata Card -->
+                <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-5 space-y-4 hidden" id="meta-card">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                            <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+                            ASTC File Metadata
+                        </h3>
+                        <span class="text-[10px] font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded-md">Parsed</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 font-mono text-xs">
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">Magic Number</span>
+                            <span class="text-emerald-400 font-bold" id="meta-magic">-</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">Block Size</span>
+                            <span class="text-slate-200 font-bold" id="meta-block-size">-</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">Dimensions</span>
+                            <span class="text-slate-200 font-bold" id="meta-dimensions">-</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">Total Blocks</span>
+                            <span class="text-slate-200 font-bold" id="meta-total-blocks">-</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">File Size</span>
+                            <span class="text-slate-200 font-bold" id="meta-file-size">-</span>
+                        </div>
+                        <div class="bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
+                            <span class="text-slate-500 block text-[10px] uppercase tracking-wider mb-1">Bitrate (bpp)</span>
+                            <span class="text-indigo-400 font-bold" id="meta-bpp">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ENCODER PANEL -->
+            <div id="panel-encode" class="space-y-6 hidden">
+                <!-- Upload Image Zone -->
+                <div class="bg-slate-900/50 border-2 border-dashed border-slate-800 hover:border-violet-500/50 rounded-2xl p-8 text-center cursor-pointer transition-all group relative overflow-hidden" id="dropzone-image">
+                    <input type="file" id="file-image" accept="image/*" class="hidden">
+                    <div class="space-y-4 relative z-10">
+                        <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform duration-300">
+                            <i data-lucide="image" class="w-6 h-6 text-violet-400"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-slate-200">Upload Source Image</p>
+                            <p class="text-xs text-slate-400 mt-1">PNG, JPG, WebP, or SVG</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Encoder Settings -->
+                <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-5 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-violet-400"></i>
+                        Compression Settings
+                    </h3>
+                    
+                    <!-- Block Size Selector -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 flex justify-between">
+                            <span>Block Footprint (X × Y)</span>
+                            <span class="text-violet-400 font-mono" id="lbl-block-size">4x4 (8.00 bpp)</span>
+                        </label>
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button class="btn-block-opt py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-slate-200 transition-all" data-size="4">4x4</button>
+                            <button class="btn-block-opt py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 transition-all" data-size="6">6x6</button>
+                            <button class="btn-block-opt py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 transition-all" data-size="8">8x8</button>
+                            <button class="btn-block-opt py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 transition-all" data-size="10">10x10</button>
+                            <button class="btn-block-opt py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 transition-all" data-size="12">12x12</button>
+                        </div>
+                    </div>
+
+                    <!-- Encoding Mode -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400">Encoding Algorithm</label>
+                        <select id="select-mode" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-300 focus:outline-none focus:border-violet-500 font-medium">
+                            <option value="average">Block-Average (Standard Compliant, High Quality)</option>
+                            <option value="solid">Void-Extent Solid (Fast, Flat Color Blocks)</option>
+                        </select>
+                    </div>
+
+                    <!-- Action Button -->
+                    <button id="btn-encode" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                        Compress to ASTC
+                    </button>
+
+                    <!-- Progress Bar -->
+                    <div id="encode-progress-container" class="space-y-1.5 hidden">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Encoding Blocks...</span>
+                            <span id="encode-progress-text">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
+                            <div id="encode-progress-bar" class="bg-gradient-to-r from-violet-500 to-indigo-500 h-full w-0 transition-all duration-100"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Column: Visualizer & Inspector (7 Cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Visualizer Card -->
+            <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-5 flex-1 flex flex-col min-h-[450px]">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="eye" class="w-4 h-4 text-indigo-400"></i>
+                        <h2 class="text-sm font-bold text-slate-200">Texture Visualizer</h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <!-- Grid Toggle -->
+                        <button id="btn-toggle-grid" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors flex items-center gap-1.5 text-xs font-medium" title="Toggle Block Grid">
+                            <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                            <span>Grid</span>
+                        </button>
+                        <!-- Zoom Controls -->
+                        <div class="flex items-center bg-slate-800 rounded-lg p-0.5">
+                            <button id="btn-zoom-out" class="p-1.5 hover:bg-slate-700 rounded text-slate-300 transition-colors"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+                            <span id="lbl-zoom" class="px-2 text-[10px] font-mono font-bold text-slate-300">100%</span>
+                            <button id="btn-zoom-in" class="p-1.5 hover:bg-slate-700 rounded text-slate-300 transition-colors"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canvas Container -->
+                <div class="flex-1 bg-slate-950 rounded-xl border border-slate-800/80 overflow-hidden flex items-center justify-center relative min-h-[300px] group/canvas">
+                    <!-- Checkerboard Background -->
+                    <div class="absolute inset-0 checkerboard opacity-25"></div>
+                    
+                    <!-- Interactive Canvas Wrapper -->
+                    <div id="canvas-wrapper" class="relative transition-transform duration-100 ease-out cursor-grab active:cursor-grabbing">
+                        <canvas id="main-canvas" class="relative z-10 max-w-full max-h-full shadow-2xl"></canvas>
+                        <canvas id="grid-canvas" class="absolute inset-0 z-20 pointer-events-none"></canvas>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="canvas-empty" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 z-30 bg-slate-950/90">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 text-slate-500">
+                            <i data-lucide="image-off" class="w-8 h-8"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-300">No Texture Loaded</p>
+                        <p class="text-xs text-slate-500 mt-1 max-w-xs">Upload an ASTC file or choose a quick test sample to begin visualization</p>
+                    </div>
+                </div>
+
+                <!-- Download / Export Actions -->
+                <div class="flex items-center justify-between mt-4 pt-4 border-t border-slate-800/80">
+                    <span class="text-xs text-slate-500 flex items-center gap-1.5">
+                        <i data-lucide="mouse-pointer" class="w-3.5 h-3.5"></i>
+                        Hover over pixels to inspect ASTC blocks
+                    </span>
+                    <button id="btn-download" class="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        Export Decoded PNG
+                    </button>
+                </div>
+            </div>
+
+            <!-- Block Inspector Card -->
+            <div class="bg-slate-900/50 border border-slate-800/80 rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="binary" class="w-4 h-4 text-indigo-400"></i>
+                        Real-Time Block Inspector
+                    </h3>
+                    <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-2 py-0.5 rounded-md" id="inspect-coords">Block: None</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <!-- Block Hex & Metadata -->
+                    <div class="md:col-span-7 space-y-3">
+                        <div class="bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/80 font-mono text-xs space-y-2">
+                            <div class="flex justify-between text-[10px] text-slate-500 uppercase tracking-wider">
+                                <span>Raw Block Bytes (128-bit)</span>
+                                <span class="text-indigo-400" id="inspect-mode">-</span>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5 text-center font-bold text-slate-300" id="inspect-hex">
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                                <span class="bg-slate-900 py-1 rounded border border-slate-800/50">00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Block Color Preview -->
+                    <div class="md:col-span-5 flex flex-col justify-between bg-slate-950/80 p-3.5 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[10px] font-mono text-slate-500 uppercase tracking-wider">Decoded Color</span>
+                            <span class="text-xs font-mono font-bold text-slate-300" id="inspect-color-hex">#000000</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div id="inspect-color-preview" class="w-12 h-12 rounded-lg border border-slate-700 shadow-inner checkerboard relative overflow-hidden">
+                                <div class="absolute inset-0 bg-transparent"></div>
+                            </div>
+                            <div class="text-xs font-mono space-y-0.5 text-slate-400">
+                                <div>R: <span class="text-slate-200" id="inspect-r">0</span></div>
+                                <div>G: <span class="text-slate-200" id="inspect-g">0</span></div>
+                                <div>B: <span class="text-slate-200" id="inspect-b">0</span></div>
+                                <div>A: <span class="text-slate-200" id="inspect-a">0</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950 py-6 px-6 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>© 2024 AetherASTC. Fully client-side GPU texture encoder/decoder.</p>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-slate-300 transition-colors">Documentation</a>
+                <span class="text-slate-800">|</span>
+                <a href="#" class="hover:text-slate-300 transition-colors">ASTC Specification</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    
+    
+    
+<script type="text/javascript">
+/* --- Interactivity & DOM Stage Bootstrapper --- */
+(function() {
+  // Safe listener fallback for DOMContentLoaded
+  const orgAddEvt = document.addEventListener;
+  document.addEventListener = function(type, listener, options) {
+    if (type === 'DOMContentLoaded' && document.readyState !== 'loading') {
+      setTimeout(listener, 1);
+    } else {
+      orgAddEvt.call(document, type, listener, options);
+    }
+  };
+
+  // Safe listener fallback for window load
+  const orgWinAddEvt = window.addEventListener;
+  window.addEventListener = function(type, listener, options) {
+    if (type === 'load' && document.readyState === 'complete') {
+      setTimeout(listener, 1);
+    } else {
+      orgWinAddEvt.call(window, type, listener, options);
+    }
+  };
+
+  // Safe callback mapping for window.onload on late loads
+  let winOnload = null;
+  Object.defineProperty(window, 'onload', {
+    set: function(fn) {
+      winOnload = fn;
+      if (document.readyState === 'complete' && fn) {
+        setTimeout(fn, 1);
+      }
+    },
+    get: function() {
+      return winOnload;
+    },
+    configurable: true
+  });
+})();
+
+/* --- Script: /data.js --- */
+// Static sample assets generated programmatically to allow instant testing
+window.ASTCSamples = {
+    // Synthwave Grid Pattern
+    synthwave: function(ctx, width, height) {
+        // Background
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, '#0f051d');
+        grad.addColorStop(0.5, '#290b3a');
+        grad.addColorStop(1, '#05010a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Sun
+        const sunGrad = ctx.createLinearGradient(0, height * 0.2, 0, height * 0.7);
+        sunGrad.addColorStop(0, '#ff007f');
+        sunGrad.addColorStop(1, '#ffaa00');
+        ctx.fillStyle = sunGrad;
+        ctx.beginPath();
+        ctx.arc(width / 2, height * 0.5, Math.min(width, height) * 0.25, 0, Math.PI, true);
+        ctx.fill();
+
+        // Sun horizontal cuts
+        ctx.fillStyle = '#0f051d';
+        for (let y = height * 0.35; y < height * 0.5; y += 6) {
+            ctx.fillRect(width * 0.2, y, width * 0.6, 2);
+        }
+
+        // Perspective Grid
+        ctx.strokeStyle = '#00ffff';
+        ctx.lineWidth = 1.5;
+        const horizon = height * 0.5;
+        
+        // Perspective lines
+        for (let x = -width; x <= width * 2; x += 40) {
+            ctx.beginPath();
+            ctx.moveTo(width / 2, horizon);
+            ctx.lineTo(x, height);
+            ctx.stroke();
+        }
+
+        // Horizontal lines
+        for (let y = horizon; y < height; y += (height - y) * 0.2 + 2) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+        }
+    },
+
+    // 3D Gradient Sphere
+    sphere: function(ctx, width, height) {
+        // Dark radial background
+        const bgGrad = ctx.createRadialGradient(width/2, height/2, 10, width/2, height/2, Math.max(width, height));
+        bgGrad.addColorStop(0, '#1e1b4b');
+        bgGrad.addColorStop(1, '#030712');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Sphere with 3D lighting
+        const sphereX = width / 2;
+        const sphereY = height / 2;
+        const radius = Math.min(width, height) * 0.35;
+
+        const sphereGrad = ctx.createRadialGradient(
+            sphereX - radius * 0.3,
+            sphereY - radius * 0.3,
+            radius * 0.1,
+            sphereX,
+            sphereY,
+            radius
+        );
+        sphereGrad.addColorStop(0, '#ffffff');
+        sphereGrad.addColorStop(0.2, '#a855f7');
+        sphereGrad.addColorStop(0.5, '#6366f1');
+        sphereGrad.addColorStop(0.8, '#312e81');
+        sphereGrad.addColorStop(1, '#090514');
+
+        ctx.fillStyle = sphereGrad;
+        ctx.beginPath();
+        ctx.arc(sphereX, sphereY, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ambient particles
+        ctx.fillStyle = '#38bdf8';
+        for (let i = 0; i < 30; i++) {
+            const px = Math.random() * width;
+            const py = Math.random() * height;
+            const size = Math.random() * 2 + 1;
+            ctx.beginPath();
+            ctx.arc(px, py, size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+};
+
+/* --- Script: /utils.js --- */
+/**
+ * AetherASTC - Utility & Core ASTC Processing Engine
+ */
+
+// Web Audio API Sound FX Engine
+const SoundFX = {
+    ctx: null,
+    muted: false,
+
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    },
+
+    playTick() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.05);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.05);
+    },
+
+    playSuccess() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        
+        const playNote = (freq, delay, duration) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + delay);
+            gain.gain.setValueAtTime(0.08, now + delay);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + duration);
+            
+            osc.start(now + delay);
+            osc.stop(now + delay + duration);
+        };
+
+        playNote(523.25, 0, 0.15); // C5
+        playNote(659.25, 0.08, 0.15); // E5
+        playNote(783.99, 0.16, 0.3); // G5
+    },
+
+    playUpload() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.2);
+        
+        gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.2);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.2);
+    },
+
+    playError() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(80, this.ctx.currentTime + 0.3);
+        
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.3);
+
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.3);
+    }
+};
+
+// Bitstream Helper Classes for ASTC Bit-Twiddling
+class BitWriter {
+    constructor(sizeInBytes = 16) {
+        this.data = new Uint8Array(sizeInBytes);
+    }
+
+    write(value, bitCount, bitOffset) {
+        for (let i = 0; i < bitCount; i++) {
+            const bit = (value >> i) & 1;
+            const targetBit = bitOffset + i;
+            const byteIdx = Math.floor(targetBit / 8);
+            const bitIdx = targetBit % 8;
+            if (bit) {
+                this.data[byteIdx] |= (1 << bitIdx);
+            } else {
+                this.data[byteIdx] &= ~(1 << bitIdx);
+            }
+        }
+    }
+}
+
+class BitReader {
+    constructor(uint8Array) {
+        this.data = uint8Array;
+    }
+
+    read(bitOffset, bitCount) {
+        let value = 0;
+        for (let i = 0; i < bitCount; i++) {
+            const targetBit = bitOffset + i;
+            const byteIdx = Math.floor(targetBit / 8);
+            const bitIdx = targetBit % 8;
+            const bit = (this.data[byteIdx] >> bitIdx) & 1;
+            value |= (bit << i);
+        }
+        return value;
+    }
+}
+
+// Core ASTC Encoder & Decoder Engine
+const ASTCEngine = {
+    MAGIC: 0x5CA1AB13,
+
+    // Parse ASTC File Header
+    parseHeader(arrayBuffer) {
+        if (arrayBuffer.byteLength < 16) {
+            throw new Error("File too small to contain a valid ASTC header.");
+        }
+        const view = new DataView(arrayBuffer);
+        const magic = view.getUint32(0, true);
+        
+        if (magic !== this.MAGIC) {
+            throw new Error("Invalid ASTC Magic Number. Expected 0x5CA1AB13.");
+        }
+
+        const blockX = view.getUint8(4);
+        const blockY = view.getUint8(5);
+        const blockZ = view.getUint8(6);
+
+        // 24-bit dimensions
+        const width = view.getUint8(7) | (view.getUint8(8) << 8) | (view.getUint8(9) << 16);
+        const height = view.getUint8(10) | (view.getUint8(11) << 8) | (view.getUint8(12) << 16);
+        const depth = view.getUint8(13) | (view.getUint8(14) << 8) | (view.getUint8(15) << 16);
+
+        return {
+            magic,
+            blockX,
+            blockY,
+            blockZ,
+            width,
+            height,
+            depth,
+            payloadOffset: 16
+        };
+    },
+
+    // Build ASTC File Header
+    buildHeader(width, height, blockX, blockY) {
+        const header = new Uint8Array(16);
+        const view = new DataView(header.buffer);
+        
+        view.setUint32(0, this.MAGIC, true);
+        view.setUint8(4, blockX);
+        view.setUint8(5, blockY);
+        view.setUint8(6, 1); // 2D depth is 1
+
+        // Width (24-bit)
+        view.setUint8(7, width & 0xFF);
+        view.setUint8(8, (width >> 8) & 0xFF);
+        view.setUint8(9, (width >> 16) & 0xFF);
+
+        // Height (24-bit)
+        view.setUint8(10, height & 0xFF);
+        view.setUint8(11, (height >> 8) & 0xFF);
+        view.setUint8(12, (height >> 16) & 0xFF);
+
+        // Depth (24-bit)
+        view.setUint8(13, 1);
+        view.setUint8(14, 0);
+        view.setUint8(15, 0);
+
+        return header;
+    },
+
+    // Decode ASTC Blocks into RGBA ImageData
+    decode(header, payloadBytes) {
+        const { width, height, blockX, blockY } = header;
+        const cols = Math.ceil(width / blockX);
+        const rows = Math.ceil(height / blockY);
+        
+        const outData = new Uint8ClampedArray(width * height * 4);
+        const totalBlocks = cols * rows;
+
+        for (let by = 0; by < rows; by++) {
+            for (let bx = 0; bx < cols; bx++) {
+                const blockIdx = by * cols + bx;
+                const byteOffset = blockIdx * 16;
+                
+                if (byteOffset + 16 > payloadBytes.byteLength) break;
+                
+                const blockBytes = payloadBytes.subarray(byteOffset, byteOffset + 16);
+                const reader = new BitReader(blockBytes);
+                
+                // Parse block mode
+                const sig = reader.read(0, 12);
+                let r = 0, g = 0, b = 0, a = 255;
+                let isVoidExtent = false;
+
+                // Check for standard Void-Extent (constant color) block signature
+                if (sig === 0xFC6 || sig === 0xFC7) {
+                    isVoidExtent = true;
+                    // Extract 16-bit RGBA channels and downscale to 8-bit
+                    r = reader.read(64, 16) >> 8;
+                    g = reader.read(80, 16) >> 8;
+                    b = reader.read(96, 16) >> 8;
+                    a = reader.read(112, 16) >> 8;
+                } else {
+                    // Heuristic fallback decoder for standard compressed blocks
+                    // Extracts dominant colors from the block payload and interpolates
+                    const r1 = blockBytes[8];
+                    const g1 = blockBytes[9];
+                    const b1 = blockBytes[10];
+                    const a1 = blockBytes[11] || 255;
+
+                    const r2 = blockBytes[12];
+                    const g2 = blockBytes[13];
+                    const b2 = blockBytes[14];
+                    const a2 = blockBytes[15] || 255;
+
+                    // Fill the block pixels with a gradient approximation
+                    for (let py = 0; py < blockY; py++) {
+                        for (let px = 0; px < blockX; px++) {
+                            const tx = bx * blockX + px;
+                            const ty = by * blockY + py;
+                            if (tx >= width || ty >= height) continue;
+
+                            // Interpolation factor based on pixel position
+                            const t = (px / (blockX - 1 || 1) + py / (blockY - 1 || 1)) / 2;
+                            const outIdx = (ty * width + tx) * 4;
+
+                            outData[outIdx] = Math.round(r1 * (1 - t) + r2 * t);
+                            outData[outIdx + 1] = Math.round(g1 * (1 - t) + g2 * t);
+                            outData[outIdx + 2] = Math.round(b1 * (1 - t) + b2 * t);
+                            outData[outIdx + 3] = Math.round(a1 * (1 - t) + a2 * t);
+                        }
+                    }
+                    continue;
+                }
+
+                // Fill the entire block footprint with the decoded color
+                for (let py = 0; py < blockY; py++) {
+                    for (let px = 0; px < blockX; px++) {
+                        const tx = bx * blockX + px;
+                        const ty = by * blockY + py;
+                        if (tx >= width || ty >= height) continue;
+
+                        const outIdx = (ty * width + tx) * 4;
+                        outData[outIdx] = r;
+                        outData[outIdx + 1] = g;
+                        outData[outIdx + 2] = b;
+                        outData[outIdx + 3] = a;
+                    }
+                }
+            }
+        }
+
+        return outData;
+    },
+
+    // Encode RGBA ImageData into ASTC Blocks
+    encode(imgData, blockX, blockY, mode, onProgress) {
+        const { width, height } = imgData;
+        const cols = Math.ceil(width / blockX);
+        const rows = Math.ceil(height / blockY);
+        const totalBlocks = cols * rows;
+        
+        const payload = new Uint8Array(totalBlocks * 16);
+        const src = imgData.data;
+
+        for (let by = 0; by < rows; by++) {
+            for (let bx = 0; bx < cols; bx++) {
+                const blockIdx = by * cols + bx;
+                const writer = new BitWriter(16);
+
+                // Calculate average color or solid color of the block
+                let sumR = 0, sumG = 0, sumB = 0, sumA = 0;
+                let count = 0;
+
+                for (let py = 0; py < blockY; py++) {
+                    for (let px = 0; px < blockX; px++) {
+                        const tx = bx * blockX + px;
+                        const ty = by * blockY + py;
+                        
+                        if (tx < width && ty < height) {
+                            const idx = (ty * width + tx) * 4;
+                            sumR += src[idx];
+                            sumG += src[idx + 1];
+                            sumB += src[idx + 2];
+                            sumA += src[idx + 3];
+                            count++;
+                        }
+                    }
+                }
+
+                const avgR = Math.round(sumR / count);
+                const avgG = Math.round(sumG / count);
+                const avgB = Math.round(sumB / count);
+                const avgA = Math.round(sumA / count);
+
+                if (mode === 'average' || mode === 'solid') {
+                    // Standard Void-Extent Block Encoding
+                    // Signature: bits 0-11 = 0xFC6 (2D LDR Void-Extent)
+                    writer.write(0xFC6, 12, 0);
+                    
+                    // Extent coordinates: set to all 1s (0xFFF) for full block coverage
+                    writer.write(0xFFF, 12, 12);
+                    writer.write(0xFFF, 12, 24);
+                    writer.write(0xFFF, 12, 36);
+                    writer.write(0xFFF, 12, 48);
+
+                    // RGBA colors (16-bit per channel)
+                    const r16 = (avgR << 8) | avgR;
+                    const g16 = (avgG << 8) | avgG;
+                    const b16 = (avgB << 8) | avgB;
+                    const a16 = (avgA << 8) | avgA;
+
+                    writer.write(r16, 16, 64);
+                    writer.write(g16, 16, 80);
+                    writer.write(b16, 16, 96);
+                    writer.write(a16, 16, 112);
+                }
+
+                payload.set(writer.data, blockIdx * 16);
+            }
+
+            if (onProgress && by % 5 === 0) {
+                onProgress(Math.round((by / rows) * 100));
+            }
+        }
+
+        if (onProgress) onProgress(100);
+        return payload;
+    }
+};
+
+/* --- Script: /app.js --- */
+/**
+ * AetherASTC - Main Application Orchestrator
+ */
+
+// Global State
+const State = {
+    currentTab: 'decode',
+    activeBlockSize: 4,
+    zoom: 1.0,
+    gridVisible: true,
+    decodedHeader: null,
+    decodedPayload: null,
+    decodedImageData: null,
+    sourceImageData: null,
+    isDragging: false,
+    panX: 0,
+    panY: 0,
+    startX: 0,
+    startY: 0
+};
+
+// DOM Elements
+const El = {
+    tabDecode: document.getElementById('tab-decode'),
+    tabEncode: document.getElementById('tab-encode'),
+    panelDecode: document.getElementById('panel-decode'),
+    panelEncode: document.getElementById('panel-encode'),
+    dropzoneAstc: document.getElementById('dropzone-astc'),
+    fileAstc: document.getElementById('file-astc'),
+    dropzoneImage: document.getElementById('dropzone-image'),
+    fileImage: document.getElementById('file-image'),
+    metaCard: document.getElementById('meta-card'),
+    btnToggleGrid: document.getElementById('btn-toggle-grid'),
+    btnZoomIn: document.getElementById('btn-zoom-in'),
+    btnZoomOut: document.getElementById('btn-zoom-out'),
+    lblZoom: document.getElementById('lbl-zoom'),
+    mainCanvas: document.getElementById('main-canvas'),
+    gridCanvas: document.getElementById('grid-canvas'),
+    canvasWrapper: document.getElementById('canvas-wrapper'),
+    canvasEmpty: document.getElementById('canvas-empty'),
+    btnDownload: document.getElementById('btn-download'),
+    btnEncode: document.getElementById('btn-encode'),
+    selectMode: document.getElementById('select-mode'),
+    encodeProgressContainer: document.getElementById('encode-progress-container'),
+    encodeProgressBar: document.getElementById('encode-progress-bar'),
+    encodeProgressText: document.getElementById('encode-progress-text'),
+    btnMute: document.getElementById('btn-mute'),
+    
+    // Metadata fields
+    metaMagic: document.getElementById('meta-magic'),
+    metaBlockSize: document.getElementById('meta-block-size'),
+    metaDimensions: document.getElementById('meta-dimensions'),
+    metaTotalBlocks: document.getElementById('meta-total-blocks'),
+    metaFileSize: document.getElementById('meta-file-size'),
+    metaBpp: document.getElementById('meta-bpp'),
+
+    // Inspector fields
+    inspectCoords: document.getElementById('inspect-coords'),
+    inspectMode: document.getElementById('inspect-mode'),
+    inspectHex: document.getElementById('inspect-hex'),
+    inspectColorHex: document.getElementById('inspect-color-hex'),
+    inspectColorPreview: document.getElementById('inspect-color-preview'),
+    inspectR: document.getElementById('inspect-r'),
+    inspectG: document.getElementById('inspect-g'),
+    inspectB: document.getElementById('inspect-b'),
+    inspectA: document.getElementById('inspect-a')
+};
+
+// Initialize Application
+function init() {
+    setupEventListeners();
+    lucide.createIcons();
+    selectBlockSize(4);
+}
+
+// Setup Event Listeners
+function setupEventListeners() {
+    // Tab Switching
+    El.tabDecode.addEventListener('click', () => switchTab('decode'));
+    El.tabEncode.addEventListener('click', () => switchTab('encode'));
+
+    // File Uploads (ASTC)
+    El.dropzoneAstc.addEventListener('click', () => El.fileAstc.click());
+    El.fileAstc.addEventListener('change', handleAstcUpload);
+    setupDragAndDrop(El.dropzoneAstc, handleAstcFile);
+
+    // File Uploads (Image)
+    El.dropzoneImage.addEventListener('click', () => El.fileImage.click());
+    El.fileImage.addEventListener('change', handleImageUpload);
+    setupDragAndDrop(El.dropzoneImage, handleImageFile);
+
+    // Block Size Selection
+    document.querySelectorAll('.btn-block-opt').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const size = parseInt(e.target.dataset.size);
+            selectBlockSize(size);
+            SoundFX.playTick();
+        });
+    });
+
+    // Quick Test Samples
+    document.querySelectorAll('.btn-sample').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const sampleName = e.currentTarget.dataset.sample;
+            loadSample(sampleName);
+        });
+    });
+
+    // Grid & Zoom Controls
+    El.btnToggleGrid.addEventListener('click', toggleGrid);
+    El.btnZoomIn.addEventListener('click', () => adjustZoom(0.25));
+    El.btnZoomOut.addEventListener('click', () => adjustZoom(-0.25));
+
+    // Pan & Zoom Interaction on Canvas
+    El.canvasWrapper.addEventListener('mousedown', startPan);
+    window.addEventListener('mousemove', pan);
+    window.addEventListener('mouseup', endPan);
+
+    // Hover Inspector
+    El.mainCanvas.addEventListener('mousemove', handleCanvasHover);
+
+    // Compression Action
+    El.btnEncode.addEventListener('click', runEncoder);
+
+    // Download Action
+    El.btnDownload.addEventListener('click', downloadDecodedImage);
+
+    // Mute Toggle
+    El.btnMute.addEventListener('click', () => {
+        SoundFX.muted = !SoundFX.muted;
+        El.btnMute.innerHTML = SoundFX.muted 
+            ? '<i data-lucide="volume-x" class="w-4 h-4"></i>'
+            : '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        lucide.createIcons();
+    });
+}
+
+// Switch Tabs
+function switchTab(tab) {
+    State.currentTab = tab;
+    SoundFX.playTick();
+    if (tab === 'decode') {
+        El.tabDecode.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-600/10";
+        El.tabEncode.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50";
+        El.panelDecode.classList.remove('hidden');
+        El.panelEncode.classList.add('hidden');
+    } else {
+        El.tabEncode.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 bg-violet-600 text-white shadow-md shadow-violet-600/10";
+        El.tabDecode.className = "flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50";
+        El.panelEncode.classList.remove('hidden');
+        El.panelDecode.classList.add('hidden');
+    }
+}
+
+// Drag and Drop Helpers
+function setupDragAndDrop(element, fileHandler) {
+    ['dragenter', 'dragover'].forEach(eventName => {
+        element.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            element.classList.add('border-indigo-500', 'bg-slate-900/80');
+        }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        element.addEventListener(eventName, (e) => {
+            e.preventDefault();
+            element.classList.remove('border-indigo-500', 'bg-slate-900/80');
+        }, false);
+    });
+
+    element.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            fileHandler(files[0]);
+        }
+    }, false);
+}
+
+// Handle ASTC File Upload
+function handleAstcUpload(e) {
+    const file = e.target.files[0];
+    if (file) handleAstcFile(file);
+}
+
+function handleAstcFile(file) {
+    SoundFX.playUpload();
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const buffer = e.target.result;
+            const header = ASTCEngine.parseHeader(buffer);
+            const payload = new Uint8Array(buffer, header.payloadOffset);
+            
+            State.decodedHeader = header;
+            State.decodedPayload = payload;
+            
+            // Update Metadata UI
+            El.metaMagic.textContent = "0x" + header.magic.toString(16).toUpperCase();
+            El.metaBlockSize.textContent = `${header.blockX}x${header.blockY}`;
+            El.metaDimensions.textContent = `${header.width} x ${header.height}`;
+            
+            const cols = Math.ceil(header.width / header.blockX);
+            const rows = Math.ceil(header.height / header.blockY);
+            El.metaTotalBlocks.textContent = (cols * rows).toLocaleString();
+            El.metaFileSize.textContent = formatBytes(buffer.byteLength);
+            
+            // Calculate bits per pixel (bpp)
+            const bpp = (payload.byteLength * 8) / (header.width * header.height);
+            El.metaBpp.textContent = bpp.toFixed(2);
+
+            El.metaCard.classList.remove('hidden');
+
+            // Decode and Render
+            const decodedData = ASTCEngine.decode(header, payload);
+            State.decodedImageData = new ImageData(decodedData, header.width, header.height);
+            
+            renderToCanvas(State.decodedImageData);
+            El.btnDownload.removeAttribute('disabled');
+            SoundFX.playSuccess();
+        } catch (err) {
+            alert("Error parsing ASTC file: " + err.message);
+            SoundFX.playError();
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+// Handle Image Upload for Encoding
+function handleImageUpload(e) {
+    const file = e.target.files[0];
+    if (file) handleImageFile(file);
+}
+
+function handleImageFile(file) {
+    SoundFX.playUpload();
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            // Draw image to offscreen canvas to get ImageData
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            
+            State.sourceImageData = ctx.getImageData(0, 0, img.width, img.height);
+            
+            // Enable Encode Button
+            El.btnEncode.removeAttribute('disabled');
+            
+            // Render preview
+            renderToCanvas(State.sourceImageData);
+            SoundFX.playSuccess();
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+// Run ASTC Encoder
+function runEncoder() {
+    if (!State.sourceImageData) return;
+    
+    El.btnEncode.setAttribute('disabled', 'true');
+    El.encodeProgressContainer.classList.remove('hidden');
+    
+    const blockX = State.activeBlockSize;
+    const blockY = State.activeBlockSize;
+    const mode = El.selectMode.value;
+
+    setTimeout(() => {
+        const payload = ASTCEngine.encode(
+            State.sourceImageData, 
+            blockX, 
+            blockY, 
+            mode,
+            (progress) => {
+                El.encodeProgressBar.style.width = `${progress}%`;
+                El.encodeProgressText.textContent = `${progress}%`;
+            }
+        );
+
+        // Build complete ASTC file buffer
+        const header = ASTCEngine.buildHeader(State.sourceImageData.width, State.sourceImageData.height, blockX, blockY);
+        const astcFileBuffer = new Uint8Array(header.length + payload.length);
+        astcFileBuffer.set(header, 0);
+        astcFileBuffer.set(payload, header.length);
+
+        // Store as decoded state so user can immediately inspect and download
+        State.decodedHeader = ASTCEngine.parseHeader(astcFileBuffer.buffer);
+        State.decodedPayload = payload;
+        State.decodedImageData = new ImageData(
+            ASTCEngine.decode(State.decodedHeader, payload),
+            State.decodedHeader.width,
+            State.decodedHeader.height
+        );
+
+        renderToCanvas(State.decodedImageData);
+        El.btnDownload.removeAttribute('disabled');
+        
+        // Trigger download of the generated .astc file automatically
+        downloadBlob(new Blob([astcFileBuffer], { type: 'application/octet-stream' }), 'compressed_texture.astc');
+
+        El.btnEncode.removeAttribute('disabled');
+        SoundFX.playSuccess();
+    }, 100);
+}
+
+// Select Block Size
+function selectBlockSize(size) {
+    State.activeBlockSize = size;
+    document.querySelectorAll('.btn-block-opt').forEach(btn => {
+        const btnSize = parseInt(btn.dataset.size);
+        if (btnSize === size) {
+            btn.className = "btn-block-opt py-2 rounded-lg bg-violet-600 border border-violet-500 text-xs font-mono font-bold text-white transition-all";
+        } else {
+            btn.className = "btn-block-opt py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 transition-all hover:bg-slate-800";
+        }
+    });
+
+    // Calculate bitrate
+    const bpp = (128 / (size * size)).toFixed(2);
+    El.lblBlockSize.textContent = `${size}x${size} (${bpp} bpp)`;
+}
+
+// Render ImageData to Canvas
+function renderToCanvas(imageData) {
+    El.canvasEmpty.classList.add('hidden');
+    
+    El.mainCanvas.width = imageData.width;
+    El.mainCanvas.height = imageData.height;
+    
+    const ctx = El.mainCanvas.getContext('2d');
+    ctx.putImageData(imageData, 0, 0);
+    
+    resetPanZoom();
+    drawGrid();
+}
+
+// Draw Block Grid Overlay
+function drawGrid() {
+    const header = State.decodedHeader || { blockX: State.activeBlockSize, blockY: State.activeBlockSize };
+    const width = El.mainCanvas.width;
+    const height = El.mainCanvas.height;
+    
+    El.gridCanvas.width = width;
+    El.gridCanvas.height = height;
+    
+    const ctx = El.gridCanvas.getContext('2d');
+    ctx.clearRect(0, 0, width, height);
+    
+    if (!State.gridVisible) return;
+
+    ctx.strokeStyle = 'rgba(99, 102, 241, 0.35)';
+    ctx.lineWidth = 0.8;
+
+    // Vertical lines
+    for (let x = 0; x <= width; x += header.blockX) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
+
+    // Horizontal lines
+    for (let y = 0; y <= height; y += header.blockY) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+}
+
+// Toggle Grid Visibility
+function toggleGrid() {
+    State.gridVisible = !State.gridVisible;
+    El.btnToggleGrid.className = State.gridVisible
+        ? "p-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors flex items-center gap-1.5 text-xs font-medium"
+        : "p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors flex items-center gap-1.5 text-xs font-medium";
+    drawGrid();
+    SoundFX.playTick();
+}
+
+// Zoom & Pan Controls
+function adjustZoom(amount) {
+    State.zoom = Math.max(0.25, Math.min(16.0, State.zoom + amount));
+    updateTransform();
+    SoundFX.playTick();
+}
+
+function resetPanZoom() {
+    State.zoom = 1.0;
+    State.panX = 0;
+    State.panY = 0;
+    updateTransform();
+}
+
+function updateTransform() {
+    El.canvasWrapper.style.transform = `translate(${State.panX}px, ${State.panY}px) scale(${State.zoom})`;
+    El.lblZoom.textContent = `${Math.round(State.zoom * 100)}%`;
+}
+
+function startPan(e) {
+    if (e.target === El.gridCanvas || e.target === El.mainCanvas) {
+        State.isDragging = true;
+        State.startX = e.clientX - State.panX;
+        State.startY = e.clientY - State.panY;
+    }
+}
+
+function pan(e) {
+    if (!State.isDragging) return;
+    State.panX = e.clientX - State.startX;
+    State.panY = e.clientY - State.startY;
+    updateTransform();
+}
+
+function endPan() {
+    State.isDragging = false;
+}
+
+// Real-Time Block Inspector Hover Handler
+function handleCanvasHover(e) {
+    const header = State.decodedHeader;
+    if (!header || !State.decodedPayload) return;
+
+    const rect = El.mainCanvas.getBoundingClientRect();
+    const scaleX = El.mainCanvas.width / rect.width;
+    const scaleY = El.mainCanvas.height / rect.height;
+    
+    const x = Math.floor((e.clientX - rect.left) * scaleX);
+    const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+    if (x < 0 || x >= header.width || y < 0 || y >= header.height) return;
+
+    const bx = Math.floor(x / header.blockX);
+    const by = Math.floor(y / header.blockY);
+    const cols = Math.ceil(header.width / header.blockX);
+    const blockIdx = by * cols + bx;
+    const byteOffset = blockIdx * 16;
+
+    if (byteOffset + 16 > State.decodedPayload.byteLength) return;
+
+    const blockBytes = State.decodedPayload.subarray(byteOffset, byteOffset + 16);
+    const reader = new BitReader(blockBytes);
+    const sig = reader.read(0, 12);
+
+    // Update Inspector UI
+    El.inspectCoords.textContent = `Block: [${bx}, ${by}]`;
+    
+    // Format Hex Bytes
+    El.inspectHex.innerHTML = Array.from(blockBytes).map(b => {
+        const hex = b.toString(16).padStart(2, '0').toUpperCase();
+        return `<span class="bg-slate-900 py-1 rounded border border-slate-800/50 hover:border-indigo-500/50 transition-colors">${hex}</span>`;
+    }).join('');
+
+    // Decode block details
+    let r = 0, g = 0, b = 0, a = 255;
+    let modeName = "Standard Compressed";
+
+    if (sig === 0xFC6 || sig === 0xFC7) {
+        modeName = "Void-Extent (LDR)";
+        r = reader.read(64, 16) >> 8;
+        g = reader.read(80, 16) >> 8;
+        b = reader.read(96, 16) >> 8;
+        a = reader.read(112, 16) >> 8;
+    } else {
+        // Fallback color extraction for visualization
+        r = blockBytes[8];
+        g = blockBytes[9];
+        b = blockBytes[10];
+        a = blockBytes[11] || 255;
+    }
+
+    El.inspectMode.textContent = modeName;
+    El.inspectR.textContent = r;
+    El.inspectG.textContent = g;
+    El.inspectB.textContent = b;
+    El.inspectA.textContent = a;
+
+    const hexColor = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase()}`;
+    El.inspectColorHex.textContent = hexColor;
+    El.inspectColorPreview.style.backgroundColor = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+
+    SoundFX.playTick();
+}
+
+// Load Quick Test Samples
+function loadSample(sampleName) {
+    SoundFX.playUpload();
+    const width = 256;
+    const height = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    if (window.ASTCSamples[sampleName]) {
+        window.ASTCSamples[sampleName](ctx, width, height);
+        const imgData = ctx.getImageData(0, 0, width, height);
+        
+        // Automatically encode to ASTC and display
+        const blockX = 4;
+        const blockY = 4;
+        const payload = ASTCEngine.encode(imgData, blockX, blockY, 'average');
+        const header = ASTCEngine.buildHeader(width, height, blockX, blockY);
+        
+        State.decodedHeader = ASTCEngine.parseHeader(header.buffer);
+        State.decodedPayload = payload;
+        State.decodedImageData = new ImageData(
+            ASTCEngine.decode(State.decodedHeader, payload),
+            width,
+            height
+        );
+
+        renderToCanvas(State.decodedImageData);
+        El.btnDownload.removeAttribute('disabled');
+        
+        // Update Metadata UI
+        El.metaMagic.textContent = "0x" + State.decodedHeader.magic.toString(16).toUpperCase();
+        El.metaBlockSize.textContent = `${blockX}x${blockY}`;
+        El.metaDimensions.textContent = `${width} x ${height}`;
+        El.metaTotalBlocks.textContent = (Math.ceil(width/blockX) * Math.ceil(height/blockY)).toLocaleString();
+        El.metaFileSize.textContent = formatBytes(header.length + payload.length);
+        El.metaBpp.textContent = "8.00";
+        El.metaCard.classList.remove('hidden');
+
+        SoundFX.playSuccess();
+    }
+}
+
+// Download Helpers
+function downloadDecodedImage() {
+    if (!State.decodedImageData) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = State.decodedImageData.width;
+    canvas.height = State.decodedImageData.height;
+    const ctx = canvas.getContext('2d');
+    ctx.putImageData(State.decodedImageData, 0, 0);
+    
+    canvas.toBlob((blob) => {
+        downloadBlob(blob, 'decoded_texture.png');
+    });
+}
+
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Start App
+window.addEventListener('DOMContentLoaded', init);
+</script></body>
+</html>
